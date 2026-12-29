@@ -75,7 +75,7 @@ Project.logicx/
 |--------|----------|---------|-----------|
 | `karT` | Trak | Track definition | ~320 |
 | `qeSM` | MSeq | MIDI sequences | ~169 |
-| `qSvE` | EvSq | Event sequences (automation) | ~169 |
+| `qSvE` | EvSq | Event sequences (automation, tempo map, region placements) | ~169 |
 | `gRuA` | AuRg | Audio regions | ~38 |
 | `tSxT` | TxSt | Text/notation styles | ~32 |
 | `LFUA`/`lFuA` | AUFL/AuFl | Audio file references | ~23 |
@@ -92,6 +92,7 @@ Project.logicx/
 - `chunk_structure_analyzer.py` - File structure mapping
 - `extract_plugin_data.py` - Plugin/preset extraction
 - `extract_track_names.py` - Track name extraction
+- `extract_audio_regions.py` - Audio region positions (SMPTE); positions are in `qSvE` placement events, never in `gRuA`
 - `hex_dump_analyzer.py` - Hex-level investigation
 
 **Experimental Scripts** (`scripts/experimental/`):

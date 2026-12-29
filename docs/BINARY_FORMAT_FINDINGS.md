@@ -60,7 +60,62 @@ Offset   Example Bytes                      Notes
 **Observations**:
 
 - Audio regions contain references to audio files
-- May contain position, length, fade information
+- Holds the source start and length, **not** the timeline position: see
+  *Audio region placements* below
+
+#### Audio region placements
+
+A region's position is stored in a placement event in the main track list, not
+in its `gRuA` chunk. `scripts/extract_audio_regions.py` implements this section.
+Numbers here are little-endian.
+
+Every chunk has a 36-byte header, then its data. Offsets in the chunk header:
+
+| Offset | Type | Field |
+|---|---|---|
+| +0 | char[4] | Marker, such as `gRuA` |
+| +6 | u16 | Class: `0x17` for track lists, folders and MIDI regions, `0x03` for the tempo map |
+| +8 | u32 | Sequence number or audio file number, times 2^18 |
+| +14 | u32 | `gRuA`: region number within its audio file |
+| +28 | u64 | Length of the data |
+
+`gRuA` data: source start in samples (u64 at +6), length in samples (u64 at
++22), name length (u16 at +74), name (UTF-8 at +76).
+
+`qSvE` data is a run of 16-byte words. An event is one word plus every following
+word whose byte 7 has its top bit set. The list ends at the word whose u32 at +4
+is `0x3FFFFFFF`. Sequence 1 of class `0x17` is the main track list. Its
+placement events are 80 bytes:
+
+| Offset | Type | Field |
+|---|---|---|
+| +0 | u8 | `0x24` audio region, `0x20` MIDI region or folder |
+| +2 | u16 | Position, fraction of a tick (/65536) |
+| +4 | u32 | Position in ticks, 960 per quarter note; bar 1 is 34560 |
+| +12 | u32 | Flags: `0x01` muted, `0x200` looped, `0x10` inactive lane of a take folder |
+| +16 | u32 | Channel; the lanes of a take folder share the folder's |
+| +20 | u16 | Track row, from 1 |
+| +32 | u32 | `0x20` events: sequence number of the contents, times 4 |
+| +40 | u32 | Region number within the audio file |
+| +44 | u32 | Audio file number, times 4 |
+
+Positions inside a folder are relative to the folder.
+
+The tempo map is the `qSvE` of class `0x03`. Its events start with `0x60` and
+hold a position (u32 at +4, bar 1 is 38400) and a tempo (u32 at +16, BPM times
+10000).
+
+**Sources**: the layout was published by Jon Kubis
+([LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter)) and
+Tatsuhiko Miyagawa
+([Inside Logic Pro's ProjectData](https://miyagawa.co/blog/logic-projectdata)).
+
+**Checked** on 2026-12-29 against the sample projects in LogicProFormatWriter:
+regions at documented bars on one and several tracks, plain and take folders
+(the active comp matches what Logic's own *Flatten* wrote), and a 250-event
+tempo map (within 0.25 ms of the times Logic stores in it). Not checked: frame
+rates other than 25, start times other than 01:00:00:00, projects at other
+sample rates.
 
 ## Data Types Discovered
 

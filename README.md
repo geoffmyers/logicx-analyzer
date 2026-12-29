@@ -19,6 +19,7 @@
 - [Installation](#installation)
 - [Usage](#usage)
   - [Analysing a folder of projects](#analysing-a-folder-of-projects)
+  - [Audio region positions](#audio-region-positions)
   - [Other analyzers](#other-analyzers)
   - [Binary research tools](#binary-research-tools)
   - [Example output](#example-output)
@@ -78,6 +79,8 @@ real run against a synthetic demo project — not one of the owner's own.</em></
 - **Alchemy library references**: oscillators, LFOs and formants
 - **Track and region names**; generic track names such as "Audio 1" are found,
   custom ones only partly
+- **Audio region positions**: where each region sits on the timeline, in SMPTE
+  time, seconds and quarter notes, with its track, audio file and source offset
 - **Tempo candidates** found in the binary data
 
 **Reports** as Markdown, JSON and CSV, covering every project in a folder with
@@ -122,6 +125,40 @@ It writes four files into the same folder, named with the date and time:
 
 Back up your projects before analysing them. The tools never write to a bundle,
 but the format is undocumented.
+
+### Audio region positions
+
+`extract_audio_regions.py` lists every audio region in one project with its
+place on the timeline, as CSV or JSON:
+
+```bash
+python3 scripts/extract_audio_regions.py "My Song.logicx" --fps 25 -o regions.csv
+```
+
+```
+track,region,file,smpte_start,smpte_end,start_seconds,length_seconds,...
+1,Verse Vox,Vox_01.wav,01:00:08:00.00,01:00:12:06.20,8.0,4.25,...
+```
+
+Two project settings are not read from the file, so pass them if yours differ:
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--fps` | SMPTE frame rate: 23.976, 24, 25, 29.97, 29.97df (drop-frame) or 30 | `25` |
+| `--smpte-start` | SMPTE position of bar 1 | `01:00:00:00` |
+| `--sample-rate` | Project sample rate, if it can't be read from the bundle | from the bundle |
+| `--alternative` | Which project alternative to read | `000` |
+
+Good to know:
+
+- Tempo changes are followed. Regions inside folders are included, and a take
+  folder gives only the take or comp that is active.
+- `track` is the track's row in the main window, not its name.
+- `smpte_end` is the start plus the region's length in the audio file. It does
+  not include loop repeats, Flex or a region cropped by its folder.
+- Positions were checked against Logic Pro 12 projects at 44.1 kHz, on the
+  default start of 01:00:00:00. Compare a few regions with Logic's Event List
+  before relying on them, and open an issue if they differ.
 
 ### Other analyzers
 
@@ -221,6 +258,7 @@ about 250 MB of memory.
 | Problem | What to do |
 |---|---|
 | "No Logic Pro projects found" | Run the analyzer from the folder that holds the `.logicx` bundles; it does not take a path argument. `ls *.logicx` should list them. |
+| Region positions are all off by the same amount | Pass the project's own `--smpte-start` and `--fps`. |
 | "Permission denied" | Logic probably has the project open. Close it first. |
 | Custom track names are missing | Expected: custom names are the main undecoded part of the format. Generic names ("Audio 1") and Session Players regions are found. |
 | A binary tool picked the wrong project | Pass the full path to that project's `Alternatives/000/ProjectData`. |
@@ -235,6 +273,9 @@ about 250 MB of memory.
 - **Archiving**: record each project's settings and the audio it depends on.
 
 ## Version History
+
+**2.1 (December 2026).** Audio region positions in SMPTE time
+(`extract_audio_regions.py`).
 
 **2.0 (December 2025).** Binary format parsing, plugin detection, Session
 Players preset extraction, structure mapping, Alchemy references, tempo from
@@ -271,7 +312,7 @@ Project.logicx/
 |---|---|---|
 | `karT` | Track | ~320 |
 | `qeSM` | MIDI sequence | ~169 |
-| `qSvE` | Event sequence (automation) | ~169 |
+| `qSvE` | Event sequence (automation, tempo map, region positions) | ~169 |
 | `gRuA` | Audio region | ~38 |
 | `tSxT` | Text and notation style | ~32 |
 | `LFUA` / `lFuA` | Audio file reference | ~23 |
@@ -286,7 +327,7 @@ JSON presets, identify plugins, then write the reports.
 
 | Status | Areas |
 |---|---|
-| **Decoded** | The chunk structure, plugin names, Session Players presets and parameters, 32 notation text styles, Alchemy library references, audio file references, structure metrics, tempo candidates |
+| **Decoded** | The chunk structure, plugin names, Session Players presets and parameters, 32 notation text styles, Alchemy library references, audio file references, audio region positions, the tempo map, structure metrics |
 | **Partly decoded** | Track names (generic names only), MIDI sequence structure, automation structure |
 | **Not yet decoded** | Custom track names, MIDI note data, automation curves, third-party plugin state, mixer channel strips, Smart Controls, Flex Time and Flex Pitch |
 
@@ -297,6 +338,7 @@ logicx-analyzer/
 ├── scripts/
 │   ├── logic_project_analyzer_enhanced.py   # the main analyzer
 │   ├── logic_project_analyzer.py            # metadata-only analyzer
+│   ├── extract_audio_regions.py             # region positions in SMPTE time
 │   ├── extract_track_names.py
 │   ├── binary_format_analyzer.py
 │   ├── chunk_structure_analyzer.py
@@ -320,6 +362,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for more detail.
 ## Credits
 
 Built with the Python standard library alone.
+
+The region placement and tempo map layouts come from Jon Kubis's
+[LogicProFormatWriter](https://github.com/jonkubis/LogicProFormatWriter) and
+Tatsuhiko Miyagawa's
+[Inside Logic Pro's ProjectData](https://miyagawa.co/blog/logic-projectdata).
 
 Logic Pro is a trademark of Apple Inc. This project reads project files produced
 by Logic Pro and is not affiliated with or endorsed by Apple.
